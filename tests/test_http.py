@@ -143,3 +143,30 @@ def test_native_evidence_survives_export_and_immutable_release(client):
     assert client.post('/api/releases', json=request).status_code == 200
     issued = client.get('/api/releases/1').json()['plan']['rows']
     assert next(row for row in issued if row['key'] == scheduled['key'])['operational_evidence'] == proof
+
+
+def test_promotion_endpoint_reports_same_window_gate_and_active_version(client, pairing_sheet_desk):
+    response = client.get('/api/model/promotion')
+    assert response.status_code == 200
+    report = response.json()
+    holdout = pairing_sheet_desk.axle_card_population.pairing_check_holdout
+    assert report['holdout_window']['size'] == len(holdout)
+    assert report['selected_model_id'] == report['active_model_id']
+    cohorts = {row['cohort']: row for row in report['cohorts']}
+    assert set(cohorts) == {p.axle_card.wheel_service for p in holdout}
+    assert all(row['champion_count'] == row['candidate_count'] for row in report['cohorts'])
+    plan = client.get('/api/plan').json()
+    assert plan['plan']['model_version']['model_id'] == report['active_model_id']
+    assert plan['model_version'] == report['active_model_id']
+
+
+def test_signed_release_records_model_version_for_traceability(client):
+    plan = client.get('/api/plan').json()
+    payload = {'document': plan['document'], 'expected_version': plan['version'],
+               'budget': plan['plan']['budget'], 'operator': '模型版本核验'}
+    assert client.post('/api/releases', json=payload).status_code == 200
+    frozen = client.get('/api/releases/1').json()['plan']
+    assert frozen['model_version'] == plan['plan']['model_version']
+    assert frozen['model_version']['model_id'].startswith('rim-')
+    # 旧版本计划的模型指纹随不可变文档保留，可按签发版本追溯。
+    assert client.get('/api/releases/1').json()['plan']['model_version'] == frozen['model_version']

@@ -18,6 +18,7 @@ def build_parser():
     commands = parser.add_subparsers(dest='task', required=True)
     commands.add_parser('inbox', help='接收和隔离统计')
     commands.add_parser('backcheck', help='按时间窗口对比历史基线')
+    commands.add_parser('promotion', help='重训候选模型的晋升门控评审')
     commands.add_parser('history', help='查看签发历史')
     detail = commands.add_parser('ticket', help='查看单据的模型和复核证据')
     detail.add_argument('key')
@@ -55,6 +56,11 @@ def run(args):
     pairing_sheet_desk = PairingSheetDesk(args.data) if args.data else PairingSheetDesk()
     if args.task == 'inbox':
         return pairing_sheet_desk.survey()
+    if args.task == 'promotion':
+        report = pairing_sheet_desk.promotion_report()
+        if report is None:
+            raise ValueError('promotion_review_not_run')
+        return report
     if args.task == 'backcheck':
         return pairing_sheet_desk.pairing_check_report.serialize()
     if args.task == 'ticket':

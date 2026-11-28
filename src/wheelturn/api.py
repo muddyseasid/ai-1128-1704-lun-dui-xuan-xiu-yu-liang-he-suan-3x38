@@ -159,6 +159,13 @@ def create_app(pairing_sheet_desk=None, lathe_certificate=None):
     def validation():
         return pairing_sheet_desk.pairing_check_report.serialize()
 
+    @app.get('/api/model/promotion')
+    def model_promotion():
+        report = pairing_sheet_desk.promotion_report()
+        if report is None:
+            raise HTTPException(404, '当前冻结窗未执行重训评审')
+        return report
+
     @app.get('/api/plan.csv')
     def csv_plan(budget: int = Query(DEFAULT_BUDGET, ge=0, le=150)):
         body = export_pairing_sheet_csv(pairing_sheet_desk.pairing_sheet(budget))
